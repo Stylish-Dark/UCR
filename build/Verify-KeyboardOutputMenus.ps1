@@ -113,9 +113,11 @@ public sealed class UcrAuditVJoy : UcrAuditOutput
     }
 }
 [Export(typeof(IProvider))]
-public sealed class UcrAuditKeyboard : IInputProvider, IOutputProvider
+public sealed class UcrAuditKeyboard : IInputProvider, IBindModeProvider, IOutputProvider
 {
     public string ProviderName { get { return "Core_Interception"; } }
+    public void SetDetectionMode(DetectionMode mode, DeviceDescriptor device,
+        System.Action<ProviderDescriptor, DeviceDescriptor, BindingReport, short> callback = null) { }
     public bool IsLive { get { return true; } }
     public void RefreshLiveState() { }
     public void RefreshDevices() { }
