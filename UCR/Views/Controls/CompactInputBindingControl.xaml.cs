@@ -340,6 +340,14 @@ namespace HidWizards.UCR.Views.Controls
         {
             BindingOptions.Items.Clear();
             var binding = DeviceBinding;
+            var configuration = GetSelectedOutputConfiguration();
+            if (configuration?.Device != null &&
+                DeviceVisualCatalog.Describe(configuration, binding.Profile, DeviceIoType.Output).Kind ==
+                    DeviceVisualKind.Keyboard)
+            {
+                PopulateKeyboardOutputOptions(configuration);
+                return;
+            }
             var choose = new MenuItem
             {
                 Header = "Choose output control",
@@ -357,6 +365,70 @@ namespace HidWizards.UCR.Views.Controls
             };
             clear.Click += (sender, args) => binding.ClearBinding();
             BindingOptions.Items.Add(clear);
+        }
+
+        private void PopulateKeyboardOutputOptions(DeviceConfiguration configuration)
+        {
+            var viewModel = DataContext as DeviceBindingViewModel;
+            var mapping = FindAncestor<MappingCardControl>(this)?.DataContext as MappingViewModel;
+            var binding = DeviceBinding;
+            var options = mapping?.GetOutputBindingOptions(viewModel, configuration)
+                ?? new List<QuickBindingOption>();
+            // Reuse the provider tree and existing keyboard categories used by
+            // the text binding menu. Secondary clicks never create a key panel.
+            var nodes = configuration.Device.GetDeviceBindingMenu(binding.Profile.Context, DeviceIoType.Output);
+            foreach (var node in nodes)
+            {
+                var controls = IsKeyboardRoot(node)
+                    ? DeviceBindingControl.BuildKeyboardCategories(node.ChildrenNodes)
+                    : new List<DeviceBindingNode> { node };
+                foreach (var control in controls)
+                {
+                    var item = BuildKeyboardOutputMenuItem(control, options, mapping, viewModel);
+                    if (item != null) BindingOptions.Items.Add(item);
+                }
+            }
+            if (BindingOptions.HasItems) BindingOptions.Items.Add(new Separator());
+            var clear = new MenuItem { Header = "Clear binding", Foreground = Brushes.White,
+                IsEnabled = binding.IsBound };
+            clear.Click += (sender, args) =>
+            {
+                if (ReferenceEquals(DeviceBinding, binding) && ReferenceEquals(DataContext, viewModel) &&
+                    viewModel?.BindingEnabled == true && mapping?.CanApplyOutputBinding == true)
+                    binding.ClearBinding();
+            };
+            BindingOptions.Items.Add(clear);
+        }
+
+        private MenuItem BuildKeyboardOutputMenuItem(DeviceBindingNode node,
+            List<QuickBindingOption> options, MappingViewModel mapping, DeviceBindingViewModel viewModel)
+        {
+            if (node == null) return null;
+            var item = new MenuItem { Header = node.Title, Foreground = Brushes.White };
+            if (node.IsBinding)
+            {
+                var info = node.DeviceBindingInfo;
+                var option = info == null ? null : options.FirstOrDefault(choice =>
+                    choice.OutputControl.DeviceBindingCategory == info.DeviceBindingCategory &&
+                    choice.KeyType == info.KeyType && choice.KeyValue == info.KeyValue &&
+                    choice.KeySubValue == info.KeySubValue);
+                if (option == null) return null;
+                var binding = viewModel.DeviceBinding;
+                item.Click += (sender, args) =>
+                {
+                    if (!ReferenceEquals(DataContext, viewModel) || !ReferenceEquals(DeviceBinding, binding) ||
+                        viewModel.BindingEnabled != true) return;
+                    mapping.ApplyOutputControlChoice(viewModel, option.DeviceConfigurationGuid,
+                        option.OutputDevice, option.OutputControl, controlName: option.Title);
+                };
+                return item;
+            }
+            foreach (var child in node.ChildrenNodes ?? new List<DeviceBindingNode>())
+            {
+                var childItem = BuildKeyboardOutputMenuItem(child, options, mapping, viewModel);
+                if (childItem != null) item.Items.Add(childItem);
+            }
+            return item.HasItems ? item : null;
         }
 
         // The collapsed mapping glyph and the editor binding button use exactly the

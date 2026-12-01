@@ -547,3 +547,23 @@ jobs:
           name: UCR-Windows
           path: UCR/bin/Release/
           if-no-files-found: error
+
+      - name: Verify keyboard output text menus and primary capture
+        id: keyboard_menu_audit
+        shell: powershell
+        timeout-minutes: 10
+        run: ./build/Verify-KeyboardOutputMenus.ps1
+
+      - name: Upload keyboard output verification screenshots
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: UCR-Keyboard-Output-Audit
+          path: ${{ runner.temp }}/UCR-Visual-Audit/
+          if-no-files-found: warn
+
+      - name: Verify output capture and saved device assignments
+        if: ${{ !cancelled() && steps.keyboard_menu_audit.outcome != 'skipped' }}
+        shell: powershell
+        timeout-minutes: 4
+        run: ./build/Verify-QuickOutputCapture.ps1
