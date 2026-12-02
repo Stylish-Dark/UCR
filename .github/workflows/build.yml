@@ -567,3 +567,9 @@ jobs:
         shell: powershell
         timeout-minutes: 4
         run: ./build/Verify-QuickOutputCapture.ps1
+
+      - name: Verify signed stick output polarity and runtime values
+        if: ${{ !cancelled() && steps.keyboard_menu_audit.outcome != 'skipped' }}
+        shell: powershell
+        timeout-minutes: 4
+        run: ./build/Verify-SignedOutputDirections.ps1

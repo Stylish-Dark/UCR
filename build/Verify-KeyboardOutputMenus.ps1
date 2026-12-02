@@ -10,6 +10,8 @@ $originalVJoy = Join-Path (Split-Path $exe) 'Providers\Core_vJoyInterfaceWrap'
 if (Test-Path -LiteralPath $originalVJoy) { Remove-Item -LiteralPath $originalVJoy -Recurse -Force }
 $originalKeyboardProvider = Join-Path (Split-Path $exe) 'Providers\Core_Interception'
 if (Test-Path -LiteralPath $originalKeyboardProvider) { Remove-Item -LiteralPath $originalKeyboardProvider -Recurse -Force }
+$nativeViGEm = Join-Path (Split-Path $exe) 'Providers\Core_ViGEm'
+if (Test-Path -LiteralPath $nativeViGEm) { Remove-Item -LiteralPath $nativeViGEm -Recurse -Force }
 $mockSource = Join-Path $env:RUNNER_TEMP 'UcrAuditOutput.cs'
 @'
 using System.ComponentModel.Composition;
@@ -112,6 +114,48 @@ public sealed class UcrAuditVJoy : UcrAuditOutput
         return report;
     }
 }
+// Descriptor tables match IOWrapper 4ef0a847, Core_ViGEm DeviceHandler,
+// Xb360Handler and DS4Handler. This fixture tests UCR without installing a bus driver.
+[Export(typeof(IProvider))]
+public sealed class UcrAuditViGEm : UcrAuditOutput
+{
+    public override string ProviderName { get { return "Core_ViGEm"; } }
+    private DeviceReport Gamepad(string handle)
+    {
+        bool sony = handle == "ds4";
+        DeviceReport device = new DeviceReport {
+            DeviceName = sony ? "Audit PlayStation output" : "Audit Xbox 360 output",
+            DeviceDescriptor = new DeviceDescriptor { DeviceHandle = handle, DeviceInstance = 0 } };
+        DeviceReportNode axes = new DeviceReportNode { Title = "Axes" };
+        string[] names = sony ? new[] { "LX", "LY", "RX", "RY", "L2 (LT)", "R2 (RT)" }
+            : new[] { "LX", "LY", "RX", "RY", "LT", "RT" };
+        for (int i = 0; i < names.Length; i++) axes.Bindings.Add(new BindingReport {
+            Title = names[i], Category = i < 4 ? BindingCategory.Signed : BindingCategory.Unsigned,
+            BindingDescriptor = new BindingDescriptor { Type = BindingType.Axis, Index = i } });
+        device.Nodes.Add(axes);
+        DeviceReportNode buttons = new DeviceReportNode { Title = "Buttons" };
+        names = sony ? new[] { "Cross", "Circle", "Square", "Triangle", "L1", "R1", "LS", "RS", "Share", "Options", "L2", "R2", "PS", "TouchPad Click" }
+            : new[] { "A", "B", "X", "Y", "LB", "RB", "LS", "RS", "Back", "Start" };
+        for (int i = 0; i < names.Length; i++) buttons.Bindings.Add(new BindingReport {
+            Title = names[i], Category = BindingCategory.Momentary,
+            BindingDescriptor = new BindingDescriptor { Type = BindingType.Button, Index = i } });
+        device.Nodes.Add(buttons);
+        DeviceReportNode dpad = new DeviceReportNode { Title = "DPad" };
+        names = new[] { "Up", "Right", "Down", "Left" };
+        for (int i = 0; i < names.Length; i++) dpad.Bindings.Add(new BindingReport {
+            Title = names[i], Category = BindingCategory.Momentary,
+            BindingDescriptor = new BindingDescriptor { Type = BindingType.POV, Index = i } });
+        device.Nodes.Add(dpad);
+        return device;
+    }
+    public override ProviderReport GetOutputList()
+    {
+        ProviderReport report = new ProviderReport { Title = ProviderName, API = "Audit",
+            ProviderDescriptor = new ProviderDescriptor { ProviderName = ProviderName } };
+        report.Devices.Add(Gamepad("xb360")); report.Devices.Add(Gamepad("ds4"));
+        return report;
+    }
+}
 [Export(typeof(IProvider))]
 public sealed class UcrAuditKeyboard : IInputProvider, IBindModeProvider, IOutputProvider
 {
@@ -170,8 +214,10 @@ $primary = [guid]::NewGuid().ToString()
 $controller = [guid]::NewGuid().ToString()
 $keyboard = [guid]::NewGuid().ToString()
 $vjoy = [guid]::NewGuid().ToString()
+$xbox = [guid]::NewGuid().ToString()
+$sony = [guid]::NewGuid().ToString()
 $profileIds = @()
-foreach ($case in @('Blank axis output', 'Blank button output', 'Explicit button-only output', 'Individual vJoy output', 'Custom signed axis output', 'Custom release axis output', 'Binding controls')) {
+foreach ($case in @('Blank axis output', 'Blank button output', 'Explicit button-only output', 'Individual vJoy output', 'Custom signed axis output', 'Custom release axis output', 'Binding controls', 'Xbox stick directions', 'PlayStation stick directions')) {
     $id = [guid]::NewGuid().ToString()
     $profileIds += $id
     $axis = $case -notin @('Blank button output', 'Individual vJoy output', 'Binding controls')
@@ -216,6 +262,15 @@ foreach ($case in @('Blank axis output', 'Blank button output', 'Explicit button
                device = @{ title = 'Audit secondary controller'; providerName = 'Core_vJoyInterfaceWrap'; deviceHandle = 'audit-secondary'; deviceNumber = 0 } }
         )
         primaryOutputDeviceConfigurationGuid = $primary
+    }
+    if ($case -in @('Xbox stick directions','PlayStation stick directions')) {
+        $isXbox = $case -eq 'Xbox stick directions'
+        $destination = $(if ($isXbox) { $xbox } else { $sony })
+        $profile.outputDeviceConfigurations = @(@{ guid = $destination; shadowDevices = @()
+            device = @{ title = $(if ($isXbox) { 'Audit Xbox 360 output' } else { 'Audit PlayStation output' })
+                providerName = 'Core_ViGEm'; deviceHandle = $(if ($isXbox) { 'xb360' } else { 'ds4' }); deviceNumber = 0 } })
+        $profile.primaryOutputDeviceConfigurationGuid = $destination
+        $mapping.plugins[0].data.outputs[0].deviceConfigurationGuid = $destination
     }
     if ($case -eq 'Binding controls') {
         $profile.outputDeviceConfigurations = @(@{ guid = $keyboard; shadowDevices = @()
@@ -589,6 +644,7 @@ try {
             throw "Keyboard category is not a text submenu: $category"
         }
         $group.GetCurrentPattern([System.Windows.Automation.ExpandCollapsePattern]::Pattern).Expand()
+        Start-Sleep -Milliseconds 200
     }
     function Select-KeyboardMenuKey([string]$key) {
         $item = Find-UcrElement $nameProperty $key
@@ -654,6 +710,91 @@ try {
     [UcrWindowCapture]::CaptureDesktop((Join-Path $directory 'UCR-controller-output-picker-preserved.png'))
     [System.Windows.Forms.SendKeys]::SendWait('{ESC}')
     Write-Host 'PASS Controller Bind retains its graphical picker'
+    function Select-PickerTab([string]$name) {
+        $tab = Find-UcrElement $nameProperty $name
+        $tab.GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select()
+        Start-Sleep -Milliseconds 150
+    }
+    function Assert-SavedDirection([string]$profileName, [int]$axis, [int]$sign) {
+        Start-Sleep -Milliseconds 200
+        Save-UcrIfNeeded
+        $saved = Read-UcrState
+        $profile = @($saved.profiles | Where-Object title -eq $profileName)[0]
+        $plugin = $profile.mappings[0].plugins[0].data
+        $output = $plugin.outputs[0]
+        if (-not $output.isBound -or $output.keyType -ne 1 -or $output.keyValue -ne $axis -or
+            $output.outputAxisDirection -ne $sign -or $plugin.rangePressed -ne (100 * $sign)) {
+            throw "Incorrect saved provider polarity for $profileName axis $axis sign $sign."
+        }
+    }
+    foreach ($family in @('Xbox','PlayStation')) {
+        $profileName = $family + ' stick directions'
+        Open-OutputPicker $profileName
+        Select-PickerTab 'Axes'
+        (Find-UcrElement $nameProperty 'Left trigger').GetCurrentPattern(
+            [System.Windows.Automation.InvokePattern]::Pattern).Invoke()
+        Start-Sleep -Milliseconds 200
+        Save-UcrIfNeeded
+        $state = Read-UcrState
+        $profile = @($state.profiles | Where-Object title -eq $profileName)[0]
+        $trigger = $profile.mappings[0].plugins[0].data.outputs[0]
+        if ($trigger.keyType -ne 1 -or $trigger.keyValue -ne 4 -or $profile.mappings[0].outputRepresentation -ne 4) {
+            throw "$family analogue trigger was not saved as its own range control."
+        }
+        Write-Host "PASS $family analogue trigger stays in Axes and saves the correct trigger descriptor"
+        if ($family -eq 'PlayStation') {
+            Open-OutputPicker $profileName
+            Select-PickerTab 'Buttons'
+            (Find-UcrElement $nameProperty 'Left trigger button').GetCurrentPattern(
+                [System.Windows.Automation.InvokePattern]::Pattern).Invoke()
+            Start-Sleep -Milliseconds 200
+            Save-UcrIfNeeded
+            $state = Read-UcrState
+            $profile = @($state.profiles | Where-Object title -eq $profileName)[0]
+            $digital = $profile.mappings[0].plugins[0].data.outputs[0]
+            if ($digital.keyType -ne 0 -or $digital.keyValue -ne 10 -or $profile.mappings[0].outputRepresentation -ne 3) {
+                throw 'PlayStation digital trigger button was confused with its analogue trigger axis.'
+            }
+            Write-Host 'PASS PlayStation trigger button stays in Buttons and retains its separate descriptor'
+        }
+        foreach ($stick in @('Left','Right')) {
+            foreach ($direction in @('Up','Down')) {
+                Open-OutputPicker $profileName
+                Select-PickerTab 'Directions'
+                $caption = $stick + ' Stick ' + $direction
+                (Find-UcrElement $nameProperty $caption).GetCurrentPattern(
+                    [System.Windows.Automation.InvokePattern]::Pattern).Invoke()
+                $axis = $(if ($stick -eq 'Left') { 1 } else { 3 })
+                $sign = $(if ($direction -eq 'Up') { -1 } else { 1 })
+                if ($family -eq 'Xbox') { $sign = -$sign }
+                Assert-SavedDirection $profileName $axis $sign
+                Open-OutputPicker $profileName
+                $current = Find-UcrElement $nameProperty $caption
+                if ($current.Current.ItemStatus -ne 'Current binding') {
+                    throw "Reopened picker did not retain selected direction $caption for $family."
+                }
+                if ($stick -eq 'Left' -and $direction -eq 'Up') {
+                    Start-Sleep -Milliseconds 250
+                    [UcrWindowCapture]::MovePointerAway()
+                    [UcrWindowCapture]::CaptureDesktop((Join-Path $directory ('UCR-' + $family + '-stick-up-selected.png')))
+                }
+                [System.Windows.Forms.SendKeys]::SendWait('{ESC}')
+                Write-Host "PASS $family $caption saves physical sign $sign and reopens on the selected direction"
+            }
+        }
+        Open-OutputPicker $profileName
+        Select-PickerTab 'Axes'
+        (Find-UcrElement $nameProperty 'Left stick Y axis').GetCurrentPattern(
+            [System.Windows.Automation.InvokePattern]::Pattern).Invoke()
+        Start-Sleep -Milliseconds 200
+        Save-UcrIfNeeded
+        $state = Read-UcrState
+        $profile = @($state.profiles | Where-Object title -eq $profileName)[0]
+        $full = $profile.mappings[0].plugins[0].data.outputs[0]
+        if ($full.keyValue -ne 1 -or $full.outputAxisDirection -ne 0) { throw 'Full-axis rebinding did not clear the signed restriction.' }
+        Write-Host "PASS $family full-axis choice clears the signed restriction"
+    }
+
 
 }
 catch {

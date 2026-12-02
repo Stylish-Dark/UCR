@@ -246,11 +246,9 @@ namespace HidWizards.UCR.Views.Controls
                     var visual = capturedOption.Visual;
                     if (capturedOption.OutputAxisDirection != 0)
                     {
-                        var horizontal = visual?.ControlLabel?.EndsWith("X", StringComparison.Ordinal) == true;
                         header.Children.Add(new TextBlock
                         {
-                            Text = horizontal ? (capturedOption.OutputAxisDirection < 0 ? "←" : "→")
-                                : (capturedOption.OutputAxisDirection < 0 ? "↑" : "↓"),
+                            Text = capturedOption.DirectionGlyph,
                             Width = 46, FontSize = 23, TextAlignment = TextAlignment.Center,
                             Margin = new Thickness(0, 0, 8, 0), Foreground = Brushes.White
                         });

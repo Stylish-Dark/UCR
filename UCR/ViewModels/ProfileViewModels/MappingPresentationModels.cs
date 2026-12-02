@@ -67,6 +67,7 @@ namespace HidWizards.UCR.ViewModels.ProfileViewModels
         public BindingVisualDescriptor Visual { get; set; }
         public int OutputAxisDirection { get; set; }
         public string DisplayName { get; set; }
+        public string DirectionGlyph { get; set; }
     }
 
     // One visual direction in the compass. Analogue sticks deliberately

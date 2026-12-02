@@ -135,13 +135,19 @@ namespace HidWizards.UCR.ViewModels.ProfileViewModels
                 (axis != "LX" && axis != "LY" && axis != "RX" && axis != "RY")) yield break;
             var stick = axis.StartsWith("L", StringComparison.Ordinal) ? "Left Stick" : "Right Stick";
             var horizontal = axis.EndsWith("X", StringComparison.Ordinal);
+            // ViGEm forwards Xbox stick values directly to XInput, whose Y
+            // axes are positive upwards. DS4 and vJoy retain negative-up Y.
+            var positiveUp = !horizontal &&
+                string.Equals(option.OutputDevice?.ProviderName, "Core_ViGEm", StringComparison.OrdinalIgnoreCase) &&
+                string.Equals(option.OutputDevice?.DeviceHandle, "xb360", StringComparison.OrdinalIgnoreCase);
             foreach (var sign in new[] { -1, 1 })
                 yield return new QuickBindingOption
                 {
                     Title = option.Title,
                     DisplayName = stick + " " + (horizontal
                         ? (sign < 0 ? "Left" : "Right") : (sign < 0 ? "Up" : "Down")),
-                    OutputAxisDirection = sign,
+                    OutputAxisDirection = positiveUp ? -sign : sign,
+                    DirectionGlyph = horizontal ? (sign < 0 ? "←" : "→") : (sign < 0 ? "↑" : "↓"),
                     DeviceConfigurationGuid = option.DeviceConfigurationGuid,
                     OutputDevice = option.OutputDevice,
                     OutputControl = option.OutputControl,

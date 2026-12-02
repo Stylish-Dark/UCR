@@ -864,7 +864,6 @@ namespace HidWizards.UCR.Views.Controls
                 {
                     if (isSelectedControl && DeviceBinding.OutputAxisDirection != 0)
                         selectedCategory = "Directions";
-                    var horizontal = axis.EndsWith("X", StringComparison.Ordinal);
                     foreach (var direction in MappingViewModel.GetSignedOutputChoices(option))
                     {
                         var selectedSign = direction.OutputAxisDirection;
@@ -872,9 +871,7 @@ namespace HidWizards.UCR.Views.Controls
                         // Signed stick directions are virtual half-axis choices.
                         // Give them a directional icon so they cannot be mistaken
                         // for a second full axis or an ordinary face button.
-                        var glyph = horizontal
-                            ? (selectedSign < 0 ? "←" : "→")
-                            : (selectedSign < 0 ? "↑" : "↓");
+                        var glyph = direction.DirectionGlyph;
                         var directionalContent = new StackPanel { Orientation = Orientation.Horizontal };
                         directionalContent.Children.Add(new TextBlock
                         {
