@@ -1,0 +1,20 @@
+name: Reproduce Xbox signed stick direction regression
+on:
+  push:
+    branches: [qc/xbox-stick-directions]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  reproduce:
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v6
+      - name: Download the last verified Windows build
+        shell: powershell
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh run download 46703364203 --repo Stylish-Dark/UCR --name UCR-Windows --dir release
+      - name: Verify named stick direction polarity against the provider contract
+        shell: powershell
+        run: ./build/Verify-SignedOutputDirections.ps1
