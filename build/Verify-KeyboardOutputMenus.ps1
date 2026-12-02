@@ -240,7 +240,7 @@ foreach ($case in @('Blank axis output', 'Blank button output', 'Explicit button
         $data.range = $(if ($case -eq 'Custom release axis output') { 20.0 } else { 0.0 })
         $data.outputs[0].isBound = $true
         $data.outputs[0].deviceConfigurationGuid = $controller
-        $data.outputs[0].keyType = 1
+        $data.outputs[0].keyType = 0
         $data.outputs[0].keyValue = 1
         $data.outputs[0].assignedControlName = 'LY'
         $data.outputs[0].outputAxisDirection = -1
@@ -715,6 +715,8 @@ try {
         $tab.GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select()
         Start-Sleep -Milliseconds 150
     }
+    # The pinned DTO declares Axis=0, Button=1, POV=2. JSON omits zero-valued
+    # properties, so read them as integers before comparing descriptor fields.
     function Assert-SavedDirection([string]$profileName, [int]$axis, [int]$sign) {
         Start-Sleep -Milliseconds 200
         Save-UcrIfNeeded
@@ -722,7 +724,7 @@ try {
         $profile = @($saved.profiles | Where-Object title -eq $profileName)[0]
         $plugin = $profile.mappings[0].plugins[0].data
         $output = $plugin.outputs[0]
-        if (-not $output.isBound -or $output.keyType -ne 1 -or $output.keyValue -ne $axis -or
+        if (-not $output.isBound -or [int]$output.keyType -ne 0 -or $output.keyValue -ne $axis -or
             $output.outputAxisDirection -ne $sign -or $plugin.rangePressed -ne (100 * $sign)) {
             throw "Incorrect saved provider polarity for $profileName axis $axis sign $sign."
         }
@@ -738,8 +740,8 @@ try {
         $state = Read-UcrState
         $profile = @($state.profiles | Where-Object title -eq $profileName)[0]
         $trigger = $profile.mappings[0].plugins[0].data.outputs[0]
-        if ($trigger.keyType -ne 1 -or $trigger.keyValue -ne 4 -or $profile.mappings[0].outputRepresentation -ne 4) {
-            throw "$family analogue trigger was not saved as its own range control."
+        if ([int]$trigger.keyType -ne 0 -or $trigger.keyValue -ne 4 -or $profile.mappings[0].outputRepresentation -ne 4) {
+            throw ("$family analogue trigger was not saved as its own range control: " + ($profile.mappings[0] | ConvertTo-Json -Depth 15 -Compress))
         }
         Write-Host "PASS $family analogue trigger stays in Axes and saves the correct trigger descriptor"
         if ($family -eq 'PlayStation') {
@@ -752,7 +754,7 @@ try {
             $state = Read-UcrState
             $profile = @($state.profiles | Where-Object title -eq $profileName)[0]
             $digital = $profile.mappings[0].plugins[0].data.outputs[0]
-            if ($digital.keyType -ne 0 -or $digital.keyValue -ne 10 -or $profile.mappings[0].outputRepresentation -ne 3) {
+            if ([int]$digital.keyType -ne 1 -or $digital.keyValue -ne 10 -or $profile.mappings[0].outputRepresentation -ne 3) {
                 throw 'PlayStation digital trigger button was confused with its analogue trigger axis.'
             }
             Write-Host 'PASS PlayStation trigger button stays in Buttons and retains its separate descriptor'
@@ -791,7 +793,7 @@ try {
         $state = Read-UcrState
         $profile = @($state.profiles | Where-Object title -eq $profileName)[0]
         $full = $profile.mappings[0].plugins[0].data.outputs[0]
-        if ($full.keyValue -ne 1 -or $full.outputAxisDirection -ne 0) { throw 'Full-axis rebinding did not clear the signed restriction.' }
+        if ($full.keyValue -ne 1 -or [int]$full.outputAxisDirection -ne 0) { throw 'Full-axis rebinding did not clear the signed restriction.' }
         Write-Host "PASS $family full-axis choice clears the signed restriction"
     }
 
@@ -799,6 +801,7 @@ try {
 }
 catch {
     $_ | Out-String | Set-Content -LiteralPath (Join-Path $directory 'capture-error.txt')
+    Copy-Item -LiteralPath (Join-Path $dataRoot 'state.json') -Destination (Join-Path $directory 'saved-fixture-state.json') -ErrorAction SilentlyContinue
     Get-ChildItem -LiteralPath $dataRoot -Recurse -ErrorAction SilentlyContinue |
         Select-Object FullName,Length,LastWriteTime | Out-String -Width 300 |
         Set-Content -LiteralPath (Join-Path $directory 'fixture-files.txt')
