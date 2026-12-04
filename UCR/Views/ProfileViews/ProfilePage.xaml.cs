@@ -649,7 +649,16 @@ namespace HidWizards.UCR.Views.ProfileViews
                 });
                 var edit = new TextBox
                 {
-                    Height = 28,
+                    // The implicit MaterialDesign text-field template clips text
+                    // inside the old fixed 28-DIP field. Use a plain, bounded
+                    // editor here so every key and the preset name remain legible.
+                    Style = null,
+                    Height = 36,
+                    MinHeight = 36,
+                    FontSize = 14,
+                    VerticalContentAlignment = VerticalAlignment.Center,
+                    BorderThickness = new Thickness(1),
+                    CaretBrush = Brushes.White,
                     MaxLength = 60,
                     Text = value ?? string.Empty,
                     Padding = new Thickness(5, 2, 5, 2),

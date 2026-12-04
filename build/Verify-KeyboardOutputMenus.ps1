@@ -796,6 +796,17 @@ try {
     $values = @('New movement preset with a long readable name','A','D','W','S')
     for($i=0;$i -lt 5;$i++) { (Find-UcrControl ('UiPresetField'+$i)).GetCurrentPattern(
         [System.Windows.Automation.ValuePattern]::Pattern).SetValue($values[$i]) }
+    Start-Sleep -Milliseconds 250
+    for($i=0; $i -lt 5; $i++) {
+        $field=Find-UcrControl ('UiPresetField'+$i)
+        $bounds=$field.Current.BoundingRectangle
+        $textPattern=$field.GetCurrentPattern([System.Windows.Automation.TextPattern]::Pattern)
+        $textBounds=$textPattern.DocumentRange.GetBoundingRectangles()
+        if ($textBounds.Length -lt 4 -or $textBounds[3] -lt 12 -or
+            $textBounds[1] -lt ($bounds.Top-1) -or ($textBounds[1]+$textBounds[3]) -gt ($bounds.Bottom+1)) {
+            throw "Preset editor field $i clips its rendered text."
+        }
+    }
     [UcrWindowCapture]::CaptureDesktop((Join-Path $directory 'UCR-preset-editor-created.png'))
     (Find-UcrElement $nameProperty 'Save preset').GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
     Start-Sleep -Milliseconds 250
