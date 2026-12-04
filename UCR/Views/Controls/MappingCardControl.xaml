@@ -1018,8 +1018,8 @@
                                              IsChecked="{Binding InputIsFullStick, Mode=OneWay}"
                                              IsEnabled="{Binding CanChooseInputFourWay}"
                                              Style="{StaticResource DirectionalTypeChoice}"/>
-                                <RadioButton Content="↔↔" Tag="2" ContentTemplate="{StaticResource DirectionalChoiceGlyphTemplate}"
-                                             AutomationProperties.Name="Axis input" ToolTip="Axis input" Click="InputRepresentation_OnClick"
+                                <RadioButton Content="{Binding InputAxisChoiceGlyph}" Tag="2" ContentTemplate="{StaticResource DirectionalChoiceGlyphTemplate}"
+                                             AutomationProperties.Name="Axis input" AutomationProperties.ItemStatus="{Binding InputAxisChoiceGlyph}" ToolTip="Axis input" Click="InputRepresentation_OnClick"
                                              IsChecked="{Binding InputIsAxis, Mode=OneWay}"
                                              IsEnabled="{Binding CanChooseInputAxis}"
                                              Style="{StaticResource DirectionalTypeChoice}"/>
@@ -1051,6 +1051,7 @@
                                     </Style.Triggers>
                                 </Style>
                             </Border.Style>
+                            <StackPanel>
                             <ContentControl x:Name="InputBodyHost" Content="{Binding}"
                                             HorizontalContentAlignment="Stretch" VerticalContentAlignment="Top">
                                 <ContentControl.Style>
@@ -1070,14 +1071,15 @@
                                     </Style>
                                 </ContentControl.Style>
                             </ContentControl>
-                        </Border>
-                        <StackPanel Grid.Row="2" Orientation="Horizontal" Margin="2 7 0 2">
                             <Button x:Name="UiMappingAddInput" Content="+ Input"
-                                    Click="AddAndInput_OnClick" Margin="0 0 7 0"
+                                    Click="AddAndInput_OnClick" Margin="5 7 5 5" HorizontalAlignment="Left"
                                     IsEnabled="{Binding ButtonsEnabled}"
                                     Visibility="{Binding SharedAddInputVisibility}"
                                     Style="{StaticResource UcrMappingSecondaryActionButton}"
                                     ToolTip="Add another input to this group"/>
+                            </StackPanel>
+                        </Border>
+                        <StackPanel Grid.Row="2" Orientation="Horizontal" Margin="2 7 0 2">
                             <Button x:Name="UiMappingAddOrCondition" Content="+ OR" Click="AddCondition_OnClick"
                                     Margin="0" IsEnabled="{Binding ButtonsEnabled}"
                                     Visibility="{Binding SupportsNativeInputExpression, Converter={StaticResource CompoundVisibilityConverter}}"
@@ -1140,8 +1142,8 @@
                                              IsChecked="{Binding OutputIsFullStick, Mode=OneWay}"
                                              IsEnabled="{Binding CanChooseOutputFourWay}"
                                              Style="{StaticResource DirectionalTypeChoice}"/>
-                                <RadioButton Content="↔↔" Tag="2" ContentTemplate="{StaticResource DirectionalChoiceGlyphTemplate}"
-                                             AutomationProperties.Name="Axis output" ToolTip="Axis output" Click="OutputRepresentation_OnClick"
+                                <RadioButton Content="{Binding OutputAxisChoiceGlyph}" Tag="2" ContentTemplate="{StaticResource DirectionalChoiceGlyphTemplate}"
+                                             AutomationProperties.Name="Axis output" AutomationProperties.ItemStatus="{Binding OutputAxisChoiceGlyph}" ToolTip="Axis output" Click="OutputRepresentation_OnClick"
                                              IsChecked="{Binding OutputIsAxis, Mode=OneWay}"
                                              IsEnabled="{Binding CanChooseOutputAxis}"
                                              Style="{StaticResource DirectionalTypeChoice}"/>
@@ -1297,6 +1299,17 @@
                                 Content="{Binding CompassOutputRight}"
                                 HorizontalContentAlignment="Stretch"
                                 ContentTemplate="{StaticResource DirectionalOutputDPadCardTemplate}"/>
+                            <Button x:Name="UiMappingCompassOutputPreset" Grid.Row="1" Grid.Column="1"
+                                    AutomationProperties.AutomationId="UiMappingCompassOutputPreset"
+                                    Content="{Binding CompoundOutputSummary}" Click="CompoundOutput_OnClick"
+                                    Height="40" MinWidth="0" Margin="1" Padding="4 2"
+                                    FontSize="11" FontWeight="SemiBold" Foreground="#FFFFFF"
+                                    IsEnabled="{Binding ButtonsEnabled}" Style="{StaticResource UcrBindingButton}"
+                                    ToolTip="Choose a complete 4-Way output preset">
+                                <Button.ContentTemplate>
+                                    <DataTemplate><TextBlock Text="{Binding}" TextTrimming="CharacterEllipsis" TextAlignment="Center"/></DataTemplate>
+                                </Button.ContentTemplate>
+                            </Button>
                             <ContentControl x:Name="CompassOutputDown"
                                 Grid.Row="2" Grid.Column="1" Margin="1"
                                 Content="{Binding CompassOutputDown}"
@@ -1486,9 +1499,7 @@
                                 </DataTemplate>
                             </ItemsControl.ItemTemplate>
                         </ItemsControl>
-                            </StackPanel>
-                        </Border>
-                        <StackPanel Grid.Row="2" Orientation="Horizontal" Margin="2 7 0 2">
+                        <StackPanel Orientation="Horizontal" Margin="2 7 0 2">
                             <Button x:Name="UiMappingAddOutput" Content="+ Output" Click="AddPlugin_OnClick"
                                 Visibility="{Binding LegacyOutputAddVisibility}"
                                 Margin="0 0 7 0" IsEnabled="{Binding ButtonsEnabled}"
@@ -1499,6 +1510,9 @@
                                 Style="{StaticResource UcrMappingSecondaryActionButton}"
                                 ToolTip="Add a filter to this mapping"/>
                         </StackPanel>
+                            </StackPanel>
+                        </Border>
+
                     </Grid>
                 </Grid>
             </Border>

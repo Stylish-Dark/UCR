@@ -224,7 +224,7 @@
                     </Grid.RowDefinitions>
 
                     <ContentControl x:Name="AutoApplyDockHost" Grid.Row="0" Margin="0 0 0 8"/>
-                    <Border x:Name="MappingFiltersPanel" Grid.Row="2" Margin="0" Background="#202020" BorderBrush="#383838" BorderThickness="1" CornerRadius="4">
+                    <Border x:Name="MappingFiltersPanel" Grid.Row="1" Margin="0" Background="#202020" BorderBrush="#383838" BorderThickness="1" CornerRadius="4">
                         <Expander IsExpanded="True" HorizontalContentAlignment="Stretch" Background="#202020">
                             <Expander.Header>
                                 <Border Background="#242424" BorderBrush="{StaticResource MappingTypeFilterBrush}" BorderThickness="3 0 0 0" Padding="10 8">
@@ -290,7 +290,7 @@
                         </Expander>
                     </Border>
 
-                    <Border x:Name="CompoundPresetsPanel" Grid.Row="3" Margin="0 8 0 0"
+                    <Border x:Name="CompoundPresetsPanel" Grid.Row="2" Margin="0 8 0 0"
                             Background="#202020" BorderBrush="#383838" BorderThickness="1" CornerRadius="4">
                         <Expander x:Name="UiCompoundPresetSection" AutomationProperties.Name="4-Way presets"
                                   IsExpanded="False" HorizontalContentAlignment="Stretch"
@@ -318,15 +318,16 @@
                                 <ItemsControl x:Name="CompoundPresetList" ItemsSource="{Binding CompoundPresetItems}">
                                     <ItemsControl.ItemTemplate>
                                         <DataTemplate>
-                                            <Grid Margin="0 2 0 3">
+                                            <Grid Margin="0 4 0 8">
+                                                <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
                                                 <Grid.ColumnDefinitions>
                                                     <ColumnDefinition Width="*"/>
                                                     <ColumnDefinition Width="Auto"/>
                                                     <ColumnDefinition Width="Auto"/>
                                                 </Grid.ColumnDefinitions>
-                                                <StackPanel VerticalAlignment="Center">
+                                                <StackPanel Grid.ColumnSpan="3" VerticalAlignment="Center">
                                                     <TextBlock AutomationProperties.AutomationId="UiCompoundPresetName"
-                                                               Text="{Binding Name}" FontSize="13" FontWeight="SemiBold"
+                                                               Text="{Binding Name}" FontSize="14" FontWeight="SemiBold"
                                                                TextWrapping="Wrap" ToolTip="{Binding Name}"/>
                                                     <TextBlock FontSize="11" Opacity="0.8" TextWrapping="Wrap">
                                                         <TextBlock.ToolTip>
@@ -340,12 +341,12 @@
                                                         <Run Text="{Binding Keys[0], Mode=OneWay}"/><Run Text=" · "/><Run Text="{Binding Keys[1], Mode=OneWay}"/><Run Text=" · "/><Run Text="{Binding Keys[2], Mode=OneWay}"/><Run Text=" · "/><Run Text="{Binding Keys[3], Mode=OneWay}"/>
                                                     </TextBlock>
                                                 </StackPanel>
-                                                <Button Grid.Column="1" Content="Edit" AutomationProperties.AutomationId="UiEditCompoundPreset" Padding="5 2" Margin="3 0"
+                                                <Button Grid.Row="1" Grid.Column="1" Content="Edit" AutomationProperties.AutomationId="UiEditCompoundPreset" Padding="8 2" Margin="3 5 3 0"
                                                         Height="27" Click="EditCompoundPreset_OnClick"
                                                         IsEnabled="{Binding DataContext.CanEditProfile, ElementName=ProfilePageName}"
                                                         Style="{StaticResource UcrProfileActionButton}"
                                                         ToolTip="Edit this 4-Way preset"/>
-                                                <Button Grid.Column="2" Content="×" Padding="4 1" Margin="0 0 1 0"
+                                                <Button Grid.Row="1" Grid.Column="2" Content="×" Padding="4 1" Margin="0 5 1 0"
                                                         Height="27" Width="27" Click="RemoveCompoundPreset_OnClick"
                                                         IsEnabled="{Binding DataContext.CanEditProfile, ElementName=ProfilePageName}"
                                                         ToolTip="Delete this 4-Way preset"
@@ -358,7 +359,7 @@
                         </Expander>
                     </Border>
 
-                    <Border x:Name="ProfileDevicesPanel" Grid.Row="1" Margin="0 8 0 0" Background="#202020"
+                    <Border x:Name="ProfileDevicesPanel" Grid.Row="3" Margin="0 8 0 0" Background="#202020"
                             BorderBrush="#383838" BorderThickness="1" CornerRadius="4" VerticalAlignment="Top">
                         <Border.Resources>
                             <Style x:Key="ProfileDeviceActionButton" TargetType="Button" BasedOn="{StaticResource UcrToolbarActionButton}">

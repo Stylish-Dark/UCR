@@ -217,7 +217,7 @@ $vjoy = [guid]::NewGuid().ToString()
 $xbox = [guid]::NewGuid().ToString()
 $sony = [guid]::NewGuid().ToString()
 $profileIds = @()
-foreach ($case in @('Blank axis output', 'Blank button output', 'Explicit button-only output', 'Individual vJoy output', 'Custom signed axis output', 'Custom release axis output', 'Binding controls', 'Xbox stick directions', 'PlayStation stick directions')) {
+foreach ($case in @('Blank axis output', 'Blank button output', 'Explicit button-only output', 'Individual vJoy output', 'Custom signed axis output', 'Custom release axis output', 'Binding controls', 'Xbox stick directions', 'PlayStation stick directions', 'Reported four-way layout')) {
     $id = [guid]::NewGuid().ToString()
     $profileIds += $id
     $axis = $case -notin @('Blank button output', 'Individual vJoy output', 'Binding controls')
@@ -271,6 +271,41 @@ foreach ($case in @('Blank axis output', 'Blank button output', 'Explicit button
                 providerName = 'Core_ViGEm'; deviceHandle = $(if ($isXbox) { 'xb360' } else { 'ds4' }); deviceNumber = 0 } })
         $profile.primaryOutputDeviceConfigurationGuid = $destination
         $mapping.plugins[0].data.outputs[0].deviceConfigurationGuid = $destination
+    }
+    if ($case -eq 'Reported four-way layout') {
+        $profile.outputDeviceConfigurations = @(
+            @{ guid = $xbox; shadowDevices = @(); device = @{ title = 'Audit Xbox 360 output'; providerName = 'Core_ViGEm'; deviceHandle = 'xb360'; deviceNumber = 0 } },
+            @{ guid = $keyboard; shadowDevices = @(); device = @{ title = 'K: Audit keyboard'; providerName = 'Core_Interception'; deviceHandle = 'Keyboard_Audit'; deviceNumber = 0 } })
+        $profile.primaryOutputDeviceConfigurationGuid = $xbox
+        $profile.compoundBindingPresets = @(1..20 | ForEach-Object {
+            @{ name = ('Precision movement preset with a long readable name {0:00}' -f $_); capacity = 4; keys = @('A','D','W','S') }
+        })
+        $mapping.title = 'Reported 4-Way controls'
+        $mapping.inputRepresentation = 1
+        $mapping.outputRepresentation = 3
+        $mapping.directionalCapacity = 4
+        $mapping.compoundDigitalInput = $true
+        $mapping.deviceBindings = @()
+        $keyCodes = @(5,8,23,20)
+        $keyNames = @('A','D','W','S')
+        for ($i=0; $i -lt 4; $i++) {
+            $mapping.deviceBindings += @{ guid = [guid]::NewGuid().ToString(); isBound = $true
+                deviceConfigurationGuid = $keyboard; keyType = 1; keyValue = $keyCodes[$i]
+                assignedControlName = $keyNames[$i]; inputExpressionInputKind = 0
+                inputExpressionKindConfigured = $true; inputDirectionSlot = $i+1
+                compoundPresetName = 'Precision movement preset with a long readable name 01' }
+        }
+        $mapping.deviceBindings += @{ guid = [guid]::NewGuid().ToString(); isBound = $true
+            deviceConfigurationGuid = $keyboard; keyType = 1; keyValue = 4; assignedControlName = 'Shift'
+            isDirectionalAndCondition = $true; inputExpressionKindConfigured = $true }
+        $mapping.plugins = @()
+        $pov = @(3,1,0,2)
+        for ($i=0; $i -lt 4; $i++) {
+            $mapping.plugins += @{ pluginType = 'HidWizards.UCR.Plugins.Remapper.ButtonToButton'
+                data = @{ filters = @(); outputs = @(@{ guid = [guid]::NewGuid().ToString(); isBound = $true
+                    deviceConfigurationGuid = $xbox; keyType = 2; keyValue = $pov[$i]
+                    compoundPresetName = 'D-pad' }) } }
+        }
     }
     if ($case -eq 'Binding controls') {
         $profile.outputDeviceConfigurations = @(@{ guid = $keyboard; shadowDevices = @()
@@ -616,6 +651,146 @@ try {
     }
 
     [UcrWindowCapture]::MoveWindow($handle, 30, 30, 1600, 980, $true) | Out-Null
+    function Select-Representation([string]$name) {
+        $choice = Find-UcrElement $nameProperty $name
+        $choice.SetFocus()
+        [System.Windows.Forms.SendKeys]::SendWait(' ')
+        Start-Sleep -Milliseconds 300
+        $selected = Find-UcrElement $nameProperty $name
+        if (-not $selected.GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Current.IsSelected) {
+            throw "Representation did not switch back to $name."
+        }
+    }
+    function Assert-AxisGlyph([string]$name,[string]$glyph) {
+        $choice = Find-UcrElement $nameProperty $name
+        if ($choice.Current.ItemStatus -ne $glyph) { throw "$name retained the wrong axis glyph: $($choice.Current.ItemStatus)" }
+    }
+    function Assert-ReportedNotCount([int]$expected) {
+        $buttons = @($root.FindAll([System.Windows.Automation.TreeScope]::Descendants,
+            [System.Windows.Automation.PropertyCondition]::new($nameProperty,'NOT')) |
+            Where-Object { -not $_.Current.IsOffscreen -and $_.Current.ControlType -eq [System.Windows.Automation.ControlType]::Button })
+        if ($buttons.Count -ne $expected) { throw "Expected $expected independent NOT guard(s), got $($buttons.Count)." }
+    }
+    function Find-MenuPrefix([string]$prefix) {
+        for ($attempt=0; $attempt -lt 20; $attempt++) {
+            $windows = [System.Windows.Automation.AutomationElement]::RootElement.FindAll(
+                [System.Windows.Automation.TreeScope]::Children,$processCondition)
+            foreach($window in $windows) {
+                foreach($item in $window.FindAll([System.Windows.Automation.TreeScope]::Descendants,
+                    [System.Windows.Automation.PropertyCondition]::new(
+                        [System.Windows.Automation.AutomationElement]::ControlTypeProperty,
+                        [System.Windows.Automation.ControlType]::MenuItem))) {
+                    if (-not $item.Current.IsOffscreen -and $item.Current.Name.StartsWith($prefix)) { return $item }
+                }
+            }
+            Start-Sleep -Milliseconds 100
+        }
+        throw "Missing output preset menu item $prefix"
+    }
+    (Find-UcrProfileRow 'Reported four-way layout').GetCurrentPattern(
+        [System.Windows.Automation.SelectionItemPattern]::Pattern).Select()
+    Start-Sleep -Milliseconds 400
+    if (@(Get-UcrControls 'UiMappingOutputHeading' | Where-Object { -not $_.Current.IsOffscreen }).Count -eq 0) { Invoke-UcrControl 'UiExpandMapping' }
+    Assert-ReportedNotCount 1
+    $addInput = Find-UcrControl 'UiMappingAddInput'
+    $addOr = Find-UcrControl 'UiMappingAddOrCondition'
+    if ($addInput.Current.BoundingRectangle.Bottom -ge $addOr.Current.BoundingRectangle.Top) {
+        throw '+Input is still beside +OR instead of inside its input panel.'
+    }
+    [xml]$card = Get-Content '.\UCR\Views\Controls\MappingCardControl.xaml' -Raw
+    foreach($pair in @(@('UiMappingAddInput','InputBodySurface'),@('UiMappingAddOutput','OutputBodySurface'))) {
+        $node = $card.SelectSingleNode("//*[@*[local-name()='Name' and .='$($pair[0])']]")
+        $found = $false
+        for($parent=$node.ParentNode; $null -ne $parent; $parent=$parent.ParentNode) {
+            if ($parent.Attributes | Where-Object { $_.LocalName -eq 'Name' -and $_.Value -eq $pair[1] }) { $found=$true;break }
+        }
+        if (-not $found) { throw "$($pair[0]) is not inside $($pair[1])." }
+    }
+    Find-UcrControl 'UiMappingCompassOutputPreset' | Out-Null
+    [UcrWindowCapture]::MovePointerAway()
+    [UcrWindowCapture]::Capture($handle,(Join-Path $directory 'UCR-reported-four-way-layout.png')) | Out-Null
+    Write-Host 'PASS Four-way directions have no NOT controls; AND guard keeps NOT; input/output additions are inside their panels; output preset is visible'
+
+    Assert-AxisGlyph 'Axis output' '↔↔'
+    Select-Representation 'Axis input'
+    Assert-AxisGlyph 'Axis output' '↔'
+    Select-Representation 'Button input'
+    Assert-AxisGlyph 'Axis output' '↔'
+    Select-Representation '4-Way input'
+    Assert-AxisGlyph 'Axis output' '↔↔'
+    Select-Representation 'Axis output'
+    Select-Representation '4-Way output'
+    Assert-AxisGlyph 'Axis input' '↔↔'
+    Select-Representation 'Button output'
+    Assert-AxisGlyph 'Axis input' '↔'
+    Select-Representation 'Axis input'
+    Assert-AxisGlyph 'Axis output' '↔'
+    [UcrWindowCapture]::Capture($handle,(Join-Path $directory 'UCR-axis-selector-single-axis.png')) | Out-Null
+    Select-Representation 'Button input'
+    Select-Representation '4-Way input'
+    Assert-ReportedNotCount 1
+    Write-Host 'PASS Real clicks switch 4-Way, Axis and Button in both directions; axis glyph returns to a single axis'
+
+    Invoke-UcrControl 'UiMappingCompassOutputPreset'
+    $wasd = Find-MenuPrefix 'WASD'
+    [UcrWindowCapture]::CaptureDesktop((Join-Path $directory 'UCR-output-four-way-preset-menu.png'))
+    $wasd.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
+    Start-Sleep -Milliseconds 300
+    Save-UcrIfNeeded
+    $state = Read-UcrState
+    $reported = @($state.profiles | Where-Object title -eq 'Reported four-way layout')[0]
+    $route = $reported.mappings[0]
+    if ($route.outputRepresentation -ne 1 -or $route.plugins.Count -ne 4 -or
+        @($route.plugins | Where-Object { $_.data.outputs[0].compoundPresetName -ne 'WASD' -or
+            $_.data.outputs[0].deviceConfigurationGuid -ne $keyboard -or -not $_.data.outputs[0].isBound }).Count -gt 0) {
+        throw 'Output 4-Way preset did not assign the complete keyboard bank.'
+    }
+    $core = @($route.deviceBindings | Where-Object { -not $_.isDirectionalAndCondition })
+    if ($core.Count -ne 4 -or @($core | Where-Object { -not $_.isBound }).Count -ne 0) { throw 'Type switching lost the saved four-way input bank.' }
+    [UcrWindowCapture]::Capture($handle,(Join-Path $directory 'UCR-output-four-way-preset-applied.png')) | Out-Null
+    Write-Host 'PASS Output preset chooses and saves the complete WASD destination while type switching restores the bound input bank'
+
+    $filters = Find-UcrElement $nameProperty 'Filters'
+    $presets = Find-UcrControl 'UiCompoundPresetSection'
+    $devices = Find-UcrControl 'ProfileDevicesExpander'
+    if ($filters.Current.BoundingRectangle.Top -ge $presets.Current.BoundingRectangle.Top -or
+        $presets.Current.BoundingRectangle.Top -ge $devices.Current.BoundingRectangle.Top) { throw 'Sidebar order is not Filters, 4-Way presets, Devices.' }
+    $presets.GetCurrentPattern([System.Windows.Automation.ExpandCollapsePattern]::Pattern).Expand()
+    Start-Sleep -Milliseconds 300
+    $name = @(Get-UcrControls 'UiCompoundPresetName' | Where-Object { -not $_.Current.IsOffscreen -and $_.Current.Name -eq 'Precision movement preset with a long readable name 01' })[0]
+    if ($null -eq $name) { throw 'Saved preset row is not visible in its sidebar.' }
+    if ($name.Current.BoundingRectangle.Width -lt 230) { throw 'Preset title is still cramped by edit/remove actions.' }
+    [UcrWindowCapture]::Capture($handle,(Join-Path $directory 'UCR-presets-sidebar-readable.png')) | Out-Null
+    Write-Host 'PASS Sidebar order restored and long preset names use the full sidebar width'
+    $sidebar = Find-UcrControl 'SidebarScrollViewer'
+    $scroll = $sidebar.GetCurrentPattern([System.Windows.Automation.ScrollPattern]::Pattern)
+    $scroll.SetScrollPercent(-1,100)
+    Start-Sleep -Milliseconds 250
+    if ((Find-UcrControl 'ProfileDevicesExpander').Current.IsOffscreen) { throw 'Devices cannot be reached after 20 preset rows.' }
+    $scroll.SetScrollPercent(-1,0)
+    Invoke-UcrControl 'UiInspectorAddPreset'
+    $values = @('New movement preset with a long readable name','A','D','W','S')
+    for($i=0;$i -lt 5;$i++) { (Find-UcrControl ('UiPresetField'+$i)).GetCurrentPattern(
+        [System.Windows.Automation.ValuePattern]::Pattern).SetValue($values[$i]) }
+    [UcrWindowCapture]::CaptureDesktop((Join-Path $directory 'UCR-preset-editor-created.png'))
+    (Find-UcrElement $nameProperty 'Save preset').GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
+    Start-Sleep -Milliseconds 250
+    Save-UcrIfNeeded
+    $state=Read-UcrState
+    $reported=@($state.profiles | Where-Object title -eq 'Reported four-way layout')[0]
+    if (@($reported.compoundBindingPresets | Where-Object name -eq $values[0]).Count -ne 1) { throw 'Preset editor did not save the new preset.' }
+    $edits=@(Get-UcrControls 'UiEditCompoundPreset' | Where-Object { -not $_.Current.IsOffscreen } | Sort-Object { $_.Current.BoundingRectangle.Top })
+    $edits[0].GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
+    (Find-UcrControl 'UiPresetField0').GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern).SetValue('Edited movement preset with readable details')
+    (Find-UcrElement $nameProperty 'Save preset').GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
+    Start-Sleep -Milliseconds 250
+    Save-UcrIfNeeded
+    $state=Read-UcrState
+    $reported=@($state.profiles | Where-Object title -eq 'Reported four-way layout')[0]
+    if (@($reported.compoundBindingPresets | Where-Object name -eq 'Edited movement preset with readable details').Count -ne 1) { throw 'Preset editor did not persist the edited preset.' }
+    Write-Host 'PASS Preset sidebar scrolls through 20 entries to Devices; create and edit actions save real presets'
+    (Find-UcrControl 'UiCompoundPresetSection').GetCurrentPattern([System.Windows.Automation.ExpandCollapsePattern]::Pattern).Collapse()
+    $scroll.SetScrollPercent(-1,0)
     (Find-UcrProfileRow 'Binding controls').GetCurrentPattern(
         [System.Windows.Automation.SelectionItemPattern]::Pattern).Select()
     Start-Sleep -Milliseconds 500

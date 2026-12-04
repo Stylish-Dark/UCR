@@ -101,6 +101,8 @@ namespace HidWizards.UCR.ViewModels.ProfileViewModels
         // Logical NOT applies to digital directional channels, not continuous axes.
         // Hiding this for analogue channels avoids offering a switch the runtime ignores.
         public Visibility DirectionalNegationVisibility =>
+            !(ExpressionMapping?.EffectiveDirectionalCapacity == 4 &&
+              !DeviceBinding.IsDirectionalAndCondition) &&
             InputExpressionInputKind == 0 && (InputExpressionNegated || !IsPhysicalDPadDirection)
                 ? Visibility.Visible : Visibility.Collapsed;
 

@@ -121,7 +121,7 @@ namespace HidWizards.UCR.Views.ProfileViews
             ProfileDevicesPanel.ClearValue(DataContextProperty);
             if (_deviceOriginalParent != null)
             {
-                Grid.SetRow(ProfileDevicesPanel, 1);
+                Grid.SetRow(ProfileDevicesPanel, 3);
                 _deviceOriginalParent.Children.Add(ProfileDevicesPanel);
                 _deviceOriginalParent = null;
             }
