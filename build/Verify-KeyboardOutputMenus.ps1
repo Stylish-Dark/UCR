@@ -749,6 +749,30 @@ try {
     if ($core.Count -ne 4 -or @($core | Where-Object { -not $_.isBound }).Count -ne 0) { throw 'Type switching lost the saved four-way input bank.' }
     [UcrWindowCapture]::Capture($handle,(Join-Path $directory 'UCR-output-four-way-preset-applied.png')) | Out-Null
     Write-Host 'PASS Output preset chooses and saves the complete WASD destination while type switching restores the bound input bank'
+    Invoke-UcrControl 'UiMappingAddOrCondition'
+    Start-Sleep -Milliseconds 300
+    Save-UcrIfNeeded
+    $state=Read-UcrState
+    $reported=@($state.profiles | Where-Object title -eq 'Reported four-way layout')[0]
+    $groups=@($reported.mappings[0].deviceBindings | Group-Object { [int]$_.inputExpressionGroup })
+    if ($groups.Count -ne 2) { throw '+OR did not create a separate alternative input group.' }
+    $localAdd=@($root.FindAll([System.Windows.Automation.TreeScope]::Descendants,
+        [System.Windows.Automation.PropertyCondition]::new($nameProperty,'+ Input')) |
+        Where-Object { -not $_.Current.IsOffscreen -and $_.Current.ControlType -eq [System.Windows.Automation.ControlType]::Button } |
+        Sort-Object { $_.Current.BoundingRectangle.Top })
+    if ($localAdd.Count -ne 2) { throw 'Each OR group must contain its own +Input action.' }
+    $localAdd[-1].GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
+    Start-Sleep -Milliseconds 300
+    Save-UcrIfNeeded
+    $state=Read-UcrState
+    $reported=@($state.profiles | Where-Object title -eq 'Reported four-way layout')[0]
+    $guards=@($reported.mappings[0].deviceBindings | Where-Object isDirectionalAndCondition)
+    if ($guards.Count -ne 2 -or @($guards | Where-Object { [int]$_.inputExpressionGroup -eq 1 }).Count -ne 1) {
+        throw 'The second group Add Input did not add a guard to that group only.'
+    }
+    Assert-ReportedNotCount 2
+    [UcrWindowCapture]::Capture($handle,(Join-Path $directory 'UCR-or-groups-contained-add-actions.png')) | Out-Null
+    Write-Host 'PASS +OR creates a separate group; each +Input adds only to its own panel and preserves independent guard NOT'
 
     $filters = Find-UcrElement $nameProperty 'Filters'
     $presets = Find-UcrControl 'UiCompoundPresetSection'

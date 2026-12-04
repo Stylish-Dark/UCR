@@ -1171,10 +1171,6 @@
                                             </MultiDataTrigger.Conditions>
                                             <Setter Property="Padding" Value="5 4"/>
                                         </MultiDataTrigger>
-                                        <DataTrigger Binding="{Binding HasOutputDirectionalCompass}" Value="True">
-                                            <Setter Property="BorderThickness" Value="0"/>
-                                            <Setter Property="Background" Value="Transparent"/>
-                                        </DataTrigger>
                                     </Style.Triggers>
                                 </Style>
                             </Border.Style>
@@ -1307,7 +1303,7 @@
                                     IsEnabled="{Binding ButtonsEnabled}" Style="{StaticResource UcrBindingButton}"
                                     ToolTip="Choose a complete 4-Way output preset">
                                 <Button.ContentTemplate>
-                                    <DataTemplate><TextBlock Text="{Binding}" TextTrimming="CharacterEllipsis" TextAlignment="Center"/></DataTemplate>
+                                    <DataTemplate><TextBlock Text="{Binding StringFormat='{}{0} ▾'}" TextTrimming="CharacterEllipsis" TextAlignment="Center"/></DataTemplate>
                                 </Button.ContentTemplate>
                             </Button>
                             <ContentControl x:Name="CompassOutputDown"
